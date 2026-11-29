@@ -74,6 +74,29 @@ pub enum OrderState {
     Untriggered,
 }
 
+impl OrderState {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "open" => Some(Self::Open),
+            "filled" => Some(Self::Filled),
+            "rejected" => Some(Self::Rejected),
+            "cancelled" => Some(Self::Cancelled),
+            "untriggered" => Some(Self::Untriggered),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Open => "open",
+            Self::Filled => "filled",
+            Self::Rejected => "rejected",
+            Self::Cancelled => "cancelled",
+            Self::Untriggered => "untriggered",
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct OrderResult {
     pub order_id: String,
