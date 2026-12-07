@@ -1,9 +1,27 @@
 use anyhow::{Context, Result};
+use clap::{Parser, ValueEnum};
+use std::sync::Arc;
 use tracing::{error, info};
 use trading_api::application::dca_service::{DcaConfig, DcaService};
 use trading_api::config::loader;
 use trading_api::infrastructure::db::order_repository::PostgresOrderRepository;
 use trading_api::infrastructure::deribit::client::DeribitClient;
+use trading_api::interface;
+
+#[derive(Parser)]
+#[command(name = "trading-api")]
+struct Cli {
+    #[arg(long, default_value = "once")]
+    mode: Mode,
+}
+
+#[derive(Clone, ValueEnum)]
+enum Mode {
+    /// Run DCA on a recurring schedule
+    Serve,
+    /// Execute one DCA cycle and exit (used by Kubernetes CronJob)
+    Once,
+}
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -11,12 +29,22 @@ async fn main() -> Result<()> {
         .with_max_level(tracing::Level::DEBUG)
         .init();
 
+    let cli = Cli::parse();
     let app_config = match loader::load() {
         Ok(env) => env,
         Err(e) => {
             error!("Failed to load ENV: {}", e);
             std::process::exit(1)
         }
+    };
+    let cron_expression = match cli.mode {
+        Mode::Once => None,
+        Mode::Serve => Some(
+            app_config
+                .scheduler
+                .context("Set SCHEDULER_CRON_EXPRESSION to run in serve mode")?
+                .cron_expression,
+        ),
     };
     info!("Loaded ENV config: success");
 
@@ -33,22 +61,27 @@ async fn main() -> Result<()> {
 
     sqlx::migrate!().run(&pool).await?;
 
-    let service = DcaService::new(
+    let service = Arc::new(DcaService::new(
         client,
         PostgresOrderRepository::new(pool),
         DcaConfig {
             currency: "USDT".to_string(),
             spend_per_cycle_usdt: 100.0,
         },
-    );
+    ));
 
-    let result = service.execute_cycle().await?;
-    info!(
-        order_id = %result.order_id,
-        filled = result.filled_amount,
-        avg_price = result.average_price,
-        "DCA cycle complete"
-    );
+    match cron_expression {
+        Some(expression) => interface::scheduler::start(service, &expression).await?,
+        None => {
+            let result = service.execute_cycle().await?;
+            info!(
+                order_id = %result.order_id,
+                filled = result.filled_amount,
+                avg_price = result.average_price,
+                "DCA cycle complete"
+            );
+        }
+    }
 
     Ok(())
 }

@@ -2,6 +2,12 @@
 pub struct AppConfig {
     pub deribit: DeribitConfig,
     pub database: DatabaseConfig,
+    pub scheduler: Option<SchedulerConfig>,
+}
+
+#[derive(Debug, Clone)]
+pub struct SchedulerConfig {
+    pub cron_expression: String,
 }
 
 #[derive(Debug, Clone)]
