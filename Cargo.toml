@@ -19,3 +19,6 @@ rust_decimal = { version = "1", default-features = false }
 chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 sqlx = { version = "0.8", features = ["postgres", "runtime-tokio", "uuid", "chrono", "rust_decimal"] }
+
+[dev-dependencies]
+mockall = "0.13"

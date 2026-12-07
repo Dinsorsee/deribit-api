@@ -108,3 +108,46 @@ pub struct OrderResult {
     pub average_price: f64,
     pub executed_at: DateTime<Utc>,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn new_market_buy_sets_order_fields() {
+        let order = Order::new_market_buy("BTC_USDT", 0.0021)
+            .expect("a finite positive amount should be accepted");
+
+        assert_eq!(order.instrument_name(), "BTC_USDT");
+        assert_eq!(order.amount(), 0.0021);
+        assert_eq!(order.side(), OrderSide::Buy);
+        assert_eq!(order.order_type(), OrderType::Market);
+    }
+
+    #[test]
+    fn new_market_buy_rejects_nonpositive_and_nonfinite_amounts() {
+        for amount in [0.0, -0.0001, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let result = Order::new_market_buy("BTC_USDT", amount);
+
+            assert!(
+                matches!(result, Err(DomainError::InvalidOrderAmount)),
+                "unexpected result for {amount}: {result:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn order_state_round_trips_supported_values() {
+        for value in ["open", "filled", "rejected", "cancelled", "untriggered"] {
+            assert_eq!(
+                OrderState::parse(value).map(|state| state.as_str()),
+                Some(value)
+            );
+        }
+    }
+
+    #[test]
+    fn order_state_rejects_unknown_value() {
+        assert!(OrderState::parse("unknown").is_none());
+    }
+}

@@ -7,6 +7,7 @@ use async_trait::async_trait;
 
 // async-trait adds #[must_use] to methods returning futures, which are already must-use.
 #[allow(clippy::double_must_use)]
+#[cfg_attr(test, mockall::automock)]
 #[async_trait]
 pub trait ExchangePort: Send + Sync {
     async fn authenticate(&self) -> Result<AuthToken, DomainError>;
