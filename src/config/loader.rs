@@ -1,4 +1,4 @@
-use super::model::{AppConfig, DatabaseConfig, DeribitConfig};
+use super::model::{AppConfig, DatabaseConfig, DeribitConfig, SchedulerConfig};
 use anyhow::{Context, Result};
 use dotenvy::dotenv;
 use std::env;
@@ -17,5 +17,15 @@ pub fn load() -> Result<AppConfig> {
         url: env::var("DATABASE_URL").context("Failed to read DATABASE_URL")?,
     };
 
-    Ok(AppConfig { deribit, database })
+    let scheduler = match env::var("SCHEDULER_CRON_EXPRESSION") {
+        Ok(cron_expression) => Some(SchedulerConfig { cron_expression }),
+        Err(env::VarError::NotPresent) => None,
+        Err(e) => return Err(e).context("Failed to read SCHEDULER_CRON_EXPRESSION"),
+    };
+
+    Ok(AppConfig {
+        deribit,
+        database,
+        scheduler,
+    })
 }
