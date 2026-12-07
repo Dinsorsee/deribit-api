@@ -44,3 +44,23 @@ impl IndexPrice {
         self.estimated_delivery_price
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn btc_usdt_maps_to_api_and_instrument_strings() {
+        assert_eq!(CurrencyPair::BtcUsdt.as_api_str(), "btc_usdt");
+        assert_eq!(CurrencyPair::BtcUsdt.instrument_name(), "BTC_USDT");
+    }
+
+    #[test]
+    fn index_price_stores_fields() {
+        let price = IndexPrice::new(CurrencyPair::BtcUsdt, 60_000.0, 59_990.0);
+
+        assert_eq!(price.pair().as_api_str(), "btc_usdt");
+        assert_eq!(price.price(), 60_000.0);
+        assert_eq!(price.estimated_delivery_price(), 59_990.0);
+    }
+}
