@@ -4,11 +4,12 @@ use super::models::jsonrpc::JsonRpcResponse;
 use crate::domain::error::DomainError;
 use crate::domain::models::account::AccountSummary;
 use crate::domain::models::market::IndexPrice;
+use crate::domain::models::order::{Order, OrderResult, OrderSide, OrderState, OrderType};
 use crate::domain::models::{auth::AuthToken, market::CurrencyPair};
 use crate::domain::ports::exchange::ExchangePort;
 use crate::infrastructure::deribit::models::account::RawAccountSummaryResponse;
 use crate::infrastructure::deribit::models::jsonrpc::JsonRpcRequest;
-use anyhow::Result;
+use crate::infrastructure::deribit::models::order::RawBuyResponse;
 use async_trait::async_trait;
 use futures_util::stream::{SplitSink, StreamExt};
 use futures_util::SinkExt;
@@ -237,6 +238,99 @@ impl DeribitClient {
         Ok(account)
     }
 
+    pub async fn get_min_trade_amount(&self, pair: CurrencyPair) -> Result<f64, DomainError> {
+        #[derive(serde::Deserialize)]
+        struct InstrumentResponse {
+            min_trade_amount: f64,
+        }
+
+        let instrument: InstrumentResponse = self
+            .send_request(
+                "public/get_instrument",
+                serde_json::json!({ "instrument_name": pair.instrument_name() }),
+            )
+            .await?;
+
+        Ok(instrument.min_trade_amount)
+    }
+
+    pub async fn place_order(&self, order: &Order) -> Result<OrderResult, DomainError> {
+        self.ensure_authenticated().await?;
+
+        info!(
+            "Placing market order for {} with amount {}",
+            order.instrument_name(),
+            order.amount()
+        );
+
+        #[derive(serde::Serialize)]
+        struct BuyParams<'a> {
+            instrument_name: &'a str,
+            amount: f64,
+            r#type: &'a str,
+        }
+
+        let order_type = match order.order_type() {
+            OrderType::Market => "market",
+            OrderType::Limit { .. } => "limit",
+        };
+
+        let raw = self
+            .send_request::<BuyParams, RawBuyResponse>(
+                "private/buy",
+                BuyParams {
+                    instrument_name: order.instrument_name(),
+                    amount: order.amount(),
+                    r#type: order_type,
+                },
+            )
+            .await?;
+
+        let order_state = OrderState::parse(&raw.order.order_state).ok_or_else(|| {
+            DomainError::ExchangeUnavailable {
+                message: "Unknown order state in the exchange response".to_owned(),
+            }
+        })?;
+
+        let direction = match raw.order.direction.as_str() {
+            "buy" => OrderSide::Buy,
+            "sell" => OrderSide::Sell,
+            other => {
+                return Err(DomainError::ExchangeUnavailable {
+                    message: format!("unknown order direction from exchange: {other}"),
+                })
+            }
+        };
+
+        let executed_at = chrono::DateTime::from_timestamp_millis(raw.order.creation_timestamp)
+            .ok_or_else(|| DomainError::ExchangeUnavailable {
+                message: format!(
+                    "invalid creation_timestamp from exchange: {}",
+                    raw.order.creation_timestamp
+                ),
+            })?;
+
+        let result = OrderResult {
+            order_id: raw.order.order_id,
+            instrument_name: raw.order.instrument_name,
+            direction,
+            state: order_state,
+            amount: raw.order.amount,
+            filled_amount: raw.order.filled_amount,
+            average_price: raw.order.average_price,
+            executed_at,
+        };
+
+        info!(
+            order_id = %result.order_id,
+            state = result.state.as_str(),
+            filled = result.filled_amount,
+            avg_price = result.average_price,
+            "Order response received"
+        );
+        Ok(result)
+    }
+
     async fn ensure_authenticated(&self) -> Result<(), DomainError> {
         if self.token.read().await.is_none() {
             return Err(DomainError::NotAuthenticated);
@@ -255,7 +349,15 @@ impl ExchangePort for DeribitClient {
         self.get_index_price(pair).await
     }
 
+    async fn get_min_trade_amount(&self, pair: CurrencyPair) -> Result<f64, DomainError> {
+        self.get_min_trade_amount(pair).await
+    }
+
     async fn get_account_summary(&self, currency: &str) -> Result<AccountSummary, DomainError> {
         self.get_account_summary(currency).await
+    }
+
+    async fn place_order(&self, order: &Order) -> Result<OrderResult, DomainError> {
+        self.place_order(order).await
     }
 }

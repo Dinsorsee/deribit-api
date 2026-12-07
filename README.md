@@ -7,13 +7,12 @@
 - We can fetch market data, including asset names and prices.
 - We can fetch the account summary.
 - The system can calculate the transaction amount based on market data and account summary.
-- The system can automatically authenticate and simulate a one-time DCA order using the /POST logic.
-- A transaction will be inserted into the database after the order has been successfully executed.
+- The one-time DCA service uses JSON-RPC over WebSocket. It budgets 100 USDT per run for a `BTC_USDT` spot buy, checks available USDT, and rounds the BTC quantity down using the instrument’s minimum trade amount.
+- `cargo check --locked` checks the build. `cargo run --locked` submits one market buy to the configured `URL`. For the Testnet exercise, use `wss://test.deribit.com/ws/api/v2` and Testnet credentials. The temporary repository logs the exchange order ID.
 
 ## Out of scope
 
 - Future enhancements for full DCA automation will be developed later.
-- Using WebSocket or FIX instead of REST for latency best practices: For frequent orders or real-time execution speed, prefer WebSocket or FIX. REST is suitable only for infrequent requests or when simplicity is more important than speed.
 
 ### References
 

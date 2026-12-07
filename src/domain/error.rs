@@ -24,4 +24,6 @@ pub enum DomainError {
     ConnectionError { message: String },
     #[error("Order amount must be finite and greater than zero")]
     InvalidOrderAmount,
+    #[error("Budget is too small to buy {minimum_btc} BTC at the index price")]
+    OrderBelowMinimum { minimum_btc: f64 },
 }
