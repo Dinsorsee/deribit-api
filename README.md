@@ -8,7 +8,7 @@
 - We can fetch the account summary.
 - The system can calculate the transaction amount based on market data and account summary.
 - The one-time DCA service uses JSON-RPC over WebSocket. It budgets 100 USDT per run for a `BTC_USDT` spot buy, checks available USDT, and rounds the BTC quantity down using the instrument’s minimum trade amount.
-- `cargo check --locked` checks the build. `cargo run --locked` submits one market buy to the configured `URL`. For the Testnet exercise, use `wss://test.deribit.com/ws/api/v2` and Testnet credentials. The temporary repository logs the exchange order ID. PostgreSQL persistence is planned for Phase 4.
+- `cargo check --locked` checks the build. `cargo run --locked` submits one market buy to the configured `URL`. For the Testnet exercise, use `wss://test.deribit.com/ws/api/v2` and Testnet credentials. The temporary repository logs the exchange order ID.
 
 ## Out of scope
 
