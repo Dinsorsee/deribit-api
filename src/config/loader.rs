@@ -1,5 +1,5 @@
-use super::model::{AppConfig, DeribitConfig};
-use anyhow::Result;
+use super::model::{AppConfig, DatabaseConfig, DeribitConfig};
+use anyhow::{Context, Result};
 use dotenvy::dotenv;
 use std::env;
 
@@ -13,5 +13,9 @@ pub fn load() -> Result<AppConfig> {
             .expect("missing required env variable: CLIENT_SECRET"),
     };
 
-    Ok(AppConfig { deribit })
+    let database = DatabaseConfig {
+        url: env::var("DATABASE_URL").context("Failed to read DATABASE_URL")?,
+    };
+
+    Ok(AppConfig { deribit, database })
 }
