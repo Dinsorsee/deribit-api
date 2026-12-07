@@ -11,6 +11,7 @@ use async_trait::async_trait;
 pub trait ExchangePort: Send + Sync {
     async fn authenticate(&self) -> Result<AuthToken, DomainError>;
     async fn get_index_price(&self, pair: CurrencyPair) -> Result<IndexPrice, DomainError>;
+    async fn get_min_trade_amount(&self, pair: CurrencyPair) -> Result<f64, DomainError>;
     async fn get_account_summary(&self, currency: &str) -> Result<AccountSummary, DomainError>;
     async fn place_order(&self, order: &Order) -> Result<OrderResult, DomainError>;
 }

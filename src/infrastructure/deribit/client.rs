@@ -238,6 +238,22 @@ impl DeribitClient {
         Ok(account)
     }
 
+    pub async fn get_min_trade_amount(&self, pair: CurrencyPair) -> Result<f64, DomainError> {
+        #[derive(serde::Deserialize)]
+        struct InstrumentResponse {
+            min_trade_amount: f64,
+        }
+
+        let instrument: InstrumentResponse = self
+            .send_request(
+                "public/get_instrument",
+                serde_json::json!({ "instrument_name": pair.instrument_name() }),
+            )
+            .await?;
+
+        Ok(instrument.min_trade_amount)
+    }
+
     pub async fn place_order(&self, order: &Order) -> Result<OrderResult, DomainError> {
         self.ensure_authenticated().await?;
 
@@ -331,6 +347,10 @@ impl ExchangePort for DeribitClient {
 
     async fn get_index_price(&self, pair: CurrencyPair) -> Result<IndexPrice, DomainError> {
         self.get_index_price(pair).await
+    }
+
+    async fn get_min_trade_amount(&self, pair: CurrencyPair) -> Result<f64, DomainError> {
+        self.get_min_trade_amount(pair).await
     }
 
     async fn get_account_summary(&self, currency: &str) -> Result<AccountSummary, DomainError> {

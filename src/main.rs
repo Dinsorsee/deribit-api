@@ -1,6 +1,7 @@
 use anyhow::Result;
+use deribit_api::application::dca_service::{DcaConfig, DcaService};
 use deribit_api::config::loader;
-use deribit_api::domain::models::market::CurrencyPair;
+use deribit_api::infrastructure::db::noop_order_repository::NoopOrderRepository;
 use deribit_api::infrastructure::deribit::client::DeribitClient;
 use tracing::{error, info};
 
@@ -24,10 +25,24 @@ async fn main() -> Result<()> {
     let client_secret = app_config.deribit.client_secret;
 
     let client = DeribitClient::connect(&url, client_id, client_secret).await?;
-    let pair = CurrencyPair::BtcUsdt;
-
     client.authenticate().await?;
-    client.get_index_price(pair).await?;
-    client.get_account_summary("BTC").await?;
+
+    let service = DcaService::new(
+        client,
+        NoopOrderRepository,
+        DcaConfig {
+            currency: "USDT".to_string(),
+            spend_per_cycle_usdt: 100.0,
+        },
+    );
+
+    let result = service.execute_cycle().await?;
+    info!(
+        order_id = %result.order_id,
+        filled = result.filled_amount,
+        avg_price = result.average_price,
+        "DCA cycle complete"
+    );
+
     Ok(())
 }
