@@ -1,9 +1,9 @@
-use anyhow::Result;
-use deribit_api::application::dca_service::{DcaConfig, DcaService};
-use deribit_api::config::loader;
-use deribit_api::infrastructure::db::noop_order_repository::NoopOrderRepository;
-use deribit_api::infrastructure::deribit::client::DeribitClient;
+use anyhow::{Context, Result};
 use tracing::{error, info};
+use trading_api::application::dca_service::{DcaConfig, DcaService};
+use trading_api::config::loader;
+use trading_api::infrastructure::db::order_repository::PostgresOrderRepository;
+use trading_api::infrastructure::deribit::client::DeribitClient;
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -27,9 +27,15 @@ async fn main() -> Result<()> {
     let client = DeribitClient::connect(&url, client_id, client_secret).await?;
     client.authenticate().await?;
 
+    let pool = sqlx::PgPool::connect(&app_config.database.url)
+        .await
+        .context("Failed to connect to PostgreSQL")?;
+
+    sqlx::migrate!().run(&pool).await?;
+
     let service = DcaService::new(
         client,
-        NoopOrderRepository,
+        PostgresOrderRepository::new(pool),
         DcaConfig {
             currency: "USDT".to_string(),
             spend_per_cycle_usdt: 100.0,
