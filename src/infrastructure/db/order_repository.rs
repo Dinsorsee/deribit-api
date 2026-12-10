@@ -107,9 +107,26 @@ impl OrderRepository for PostgresOrderRepository {
         )
         .fetch_all(&self.pool)
         .await
-        .map_err(db_error)?;
+        .map_err(|error| {
+            let kind = match &error {
+                sqlx::Error::PoolTimedOut => "pool_timeout",
+                sqlx::Error::PoolClosed => "pool_closed",
+                sqlx::Error::Io(_) => "io_error",
+                sqlx::Error::Database(_) => "database_error",
+                sqlx::Error::ColumnDecode { .. } | sqlx::Error::Decode(_) => "decode_error",
+                _ => "other_sqlx_error",
+            };
+            tracing::error!(db_error = kind, "failed to fetch orders");
+            db_error(error)
+        })?;
 
-        rows.into_iter().map(|row| row.into_domain()).collect()
+        rows.into_iter()
+            .map(|row| {
+                row.into_domain().inspect_err(|_| {
+                    tracing::error!(db_error = "invalid_order_data", "failed to read order");
+                })
+            })
+            .collect()
     }
 
     async fn find_by_id(&self, id: Uuid) -> Result<Option<OrderResult>, DomainError> {
