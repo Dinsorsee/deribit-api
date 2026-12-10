@@ -17,7 +17,7 @@ struct Cli {
 
 #[derive(Clone, ValueEnum)]
 enum Mode {
-    /// Run DCA on a recurring schedule
+    /// Start the HTTP API and run DCA on a recurring schedule
     Serve,
     /// Execute one DCA cycle and exit (used by Kubernetes CronJob)
     Once,
@@ -63,7 +63,7 @@ async fn main() -> Result<()> {
 
     let service = Arc::new(DcaService::new(
         client,
-        PostgresOrderRepository::new(pool),
+        PostgresOrderRepository::new(pool.clone()),
         DcaConfig {
             currency: "USDT".to_string(),
             spend_per_cycle_usdt: 100.0,
@@ -71,7 +71,20 @@ async fn main() -> Result<()> {
     ));
 
     match cron_expression {
-        Some(expression) => interface::scheduler::start(service, &expression).await?,
+        Some(expression) => {
+            let state = interface::api::AppState {
+                order_repo: Arc::new(PostgresOrderRepository::new(pool)),
+            };
+            let app = interface::api::router::create(state);
+
+            let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await?;
+            tracing::info!(port = 3000, "API listening");
+
+            tokio::select! {
+                res = axum::serve(listener, app) => res?,
+                res = interface::scheduler::start(service, &expression) => res?,
+            }
+        }
         None => {
             let result = service.execute_cycle().await?;
             info!(
