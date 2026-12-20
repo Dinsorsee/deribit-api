@@ -1,0 +1,9 @@
+.env
+.env.*
+.git
+target
+.runbook
+vault
+.aws
+.agents
+.codex

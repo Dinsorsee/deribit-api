@@ -1,4 +1,20 @@
 services:
+  trading-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      DATABASE_URL: "postgresql://trading_api_dev:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/trading_api"
+      URL: "${URL:?set URL}"
+      CLIENT_ID: "${CLIENT_ID:?set CLIENT_ID}"
+      CLIENT_SECRET: "${CLIENT_SECRET:?set CLIENT_SECRET}"
+      SCHEDULER_CRON_EXPRESSION: "${SCHEDULER_CRON_EXPRESSION:-0 0 * * * *}"
+      DCA_SCHEDULER_ENABLED: "${DCA_SCHEDULER_ENABLED:-false}"
   postgres:
     image: postgres:16-alpine
     environment:

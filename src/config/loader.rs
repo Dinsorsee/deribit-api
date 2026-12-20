@@ -17,6 +17,14 @@ pub fn load() -> Result<AppConfig> {
         url: env::var("DATABASE_URL").context("Failed to read DATABASE_URL")?,
     };
 
+    let scheduler_enabled = match env::var("DCA_SCHEDULER_ENABLED") {
+        Ok(value) => value
+            .parse::<bool>()
+            .context("DCA_SCHEDULER_ENABLED must be true or false")?,
+        Err(env::VarError::NotPresent) => true,
+        Err(e) => return Err(e).context("Failed to read DCA_SCHEDULER_ENABLED"),
+    };
+
     let scheduler = match env::var("SCHEDULER_CRON_EXPRESSION") {
         Ok(cron_expression) => Some(SchedulerConfig { cron_expression }),
         Err(env::VarError::NotPresent) => None,
@@ -26,6 +34,7 @@ pub fn load() -> Result<AppConfig> {
     Ok(AppConfig {
         deribit,
         database,
+        scheduler_enabled,
         scheduler,
     })
 }

@@ -2,6 +2,7 @@
 pub struct AppConfig {
     pub deribit: DeribitConfig,
     pub database: DatabaseConfig,
+    pub scheduler_enabled: bool,
     pub scheduler: Option<SchedulerConfig>,
 }
 

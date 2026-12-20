@@ -17,7 +17,7 @@ struct Cli {
 
 #[derive(Clone, ValueEnum)]
 enum Mode {
-    /// Start the HTTP API and run DCA on a recurring schedule
+    /// Start the HTTP API and schedule DCA when enabled
     Serve,
     /// Execute one DCA cycle and exit (used by Kubernetes CronJob)
     Once,
@@ -38,13 +38,13 @@ async fn main() -> Result<()> {
         }
     };
     let cron_expression = match cli.mode {
-        Mode::Once => None,
-        Mode::Serve => Some(
+        Mode::Serve if app_config.scheduler_enabled => Some(
             app_config
                 .scheduler
-                .context("Set SCHEDULER_CRON_EXPRESSION to run in serve mode")?
+                .context("Set SCHEDULER_CRON_EXPRESSION when the scheduler is enabled")?
                 .cron_expression,
         ),
+        _ => None,
     };
     info!("Loaded ENV config: success");
 
@@ -70,8 +70,8 @@ async fn main() -> Result<()> {
         },
     ));
 
-    match cron_expression {
-        Some(expression) => {
+    match cli.mode {
+        Mode::Serve => {
             let state = interface::api::AppState {
                 order_repo: Arc::new(PostgresOrderRepository::new(pool)),
             };
@@ -80,12 +80,17 @@ async fn main() -> Result<()> {
             let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await?;
             tracing::info!(port = 3000, "API listening");
 
-            tokio::select! {
-                res = axum::serve(listener, app) => res?,
-                res = interface::scheduler::start(service, &expression) => res?,
+            if let Some(expression) = cron_expression {
+                tokio::select! {
+                    res = axum::serve(listener, app) => res?,
+                    res = interface::scheduler::start(service, &expression) => res?,
+                }
+            } else {
+                info!("DCA scheduler disabled");
+                axum::serve(listener, app).await?;
             }
         }
-        None => {
+        Mode::Once => {
             let result = service.execute_cycle().await?;
             info!(
                 order_id = %result.order_id,
